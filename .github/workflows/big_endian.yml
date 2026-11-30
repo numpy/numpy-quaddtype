@@ -109,7 +109,7 @@ jobs:
             echo \"Building NumPy from source (main branch)...\" &&
             python -m pip install --break-system-packages git+https://github.com/numpy/numpy.git@main &&
             python -c \"import numpy; print('NumPy version:', numpy.__version__)\" &&
-            python -m pip install --break-system-packages pytest pytest-run-parallel pytest-timeout &&
+            python -m pip install --break-system-packages pytest pytest-run-parallel pytest-timeout mpmath pandas &&
             
             # Install system dependencies for quaddtype (SLEEF dependencies)
             apt install -y libssl-dev libfftw3-dev pkg-config
@@ -133,8 +133,8 @@ jobs:
               # Set OpenMP linking for cross-compilation
               export LDFLAGS=\"-fopenmp\" &&
               
-              # Install quaddtype with its test dependencies (NumPy already installed from source)
-              python -m pip install --break-system-packages .[test] -v --no-build-isolation &&
+              # Install quaddtype without dependencies (NumPy and test dependencies already installed)
+              python -m pip install --break-system-packages --no-deps . -v --no-build-isolation &&
               
               python -m pytest -vvv --color=yes --timeout=600 --tb=short tests/
             '"
