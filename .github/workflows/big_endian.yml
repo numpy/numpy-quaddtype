@@ -133,11 +133,8 @@ jobs:
               # Set OpenMP linking for cross-compilation
               export LDFLAGS=\"-fopenmp\" &&
               
-              # Install quaddtype without dependencies (NumPy already installed from source)
-              python -m pip install --break-system-packages --no-deps . -v --no-build-isolation --force-reinstall &&
-              
-              # Install test dependencies separately
-              python -m pip install --break-system-packages .[test] &&
+              # Install quaddtype with its test dependencies (NumPy already installed from source)
+              python -m pip install --break-system-packages .[test] -v --no-build-isolation &&
               
               python -m pytest -vvv --color=yes --timeout=600 --tb=short tests/
             '"
