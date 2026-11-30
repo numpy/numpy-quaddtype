@@ -545,6 +545,9 @@ ld_isnan(const long double *op)
 typedef Sleef_quad (*binary_op_quad_def)(const Sleef_quad *, const Sleef_quad *);
 // Binary Quad operations with 2 outputs (for divmod, modf, frexp)
 typedef void (*binary_op_2out_quad_def)(const Sleef_quad *, const Sleef_quad *, Sleef_quad *, Sleef_quad *);
+// Binary Quad reduce operations with 2 outputs
+typedef void (*reduce_op_2out_quad_def)(const Sleef_quad *, const Sleef_quad *, const Sleef_quad *,
+                                        Sleef_quad *, Sleef_quad *);
 
 inline Sleef_quad
 quad_add(const Sleef_quad *in1, const Sleef_quad *in2)
@@ -718,8 +721,10 @@ inline void
 quad_divmod(const Sleef_quad *a, const Sleef_quad *b, 
             Sleef_quad *out_quotient, Sleef_quad *out_remainder)
 {
-    *out_quotient = quad_floor_divide(a, b);
-    *out_remainder = quad_mod(a, b);
+    Sleef_quad quotient = quad_floor_divide(a, b);
+    Sleef_quad remainder = quad_mod(a, b);
+    *out_quotient = quotient;
+    *out_remainder = remainder;
 }
 
 inline Sleef_quad
@@ -746,6 +751,26 @@ quad_maximum(const Sleef_quad *in1, const Sleef_quad *in2)
         return Sleef_icmpgeq1(Sleef_copysignq1(QUAD_PRECISION_ONE, *in1), Sleef_copysignq1(QUAD_PRECISION_ONE, *in2)) ? *in1 : *in2;
     }
     return Sleef_fmaxq1(*in1, *in2);
+}
+
+inline void
+quad_minimummaximum(const Sleef_quad *in1, const Sleef_quad *in2,
+                    Sleef_quad *out_minimum, Sleef_quad *out_maximum)
+{
+    Sleef_quad minimum = quad_minimum(in1, in2);
+    Sleef_quad maximum = quad_maximum(in1, in2);
+    *out_minimum = minimum;
+    *out_maximum = maximum;
+}
+
+inline void
+quad_minimummaximum_reduce(const Sleef_quad *acc_minimum, const Sleef_quad *acc_maximum, const Sleef_quad *in,
+                           Sleef_quad *out_minimum, Sleef_quad *out_maximum)
+{
+    Sleef_quad minimum = quad_minimum(acc_minimum, in);
+    Sleef_quad maximum = quad_maximum(acc_maximum, in);
+    *out_minimum = minimum;
+    *out_maximum = maximum;
 }
 
 inline Sleef_quad
@@ -1185,6 +1210,9 @@ ld_frexp(const long double *x, int *exp)
 typedef long double (*binary_op_longdouble_def)(const long double *, const long double *);
 // Binary long double operations with 2 outputs (for divmod, modf, frexp)
 typedef void (*binary_op_2out_longdouble_def)(const long double *, const long double *, long double *, long double *);
+// Binary long double reduce operations with 2 outputs
+typedef void (*reduce_op_2out_longdouble_def)(const long double *, const long double *, const long double *,
+                                              long double *, long double *);
 
 inline long double
 ld_add(const long double *in1, const long double *in2)
@@ -1321,8 +1349,10 @@ inline void
 ld_divmod(const long double *a, const long double *b,
           long double *out_quotient, long double *out_remainder)
 {
-    *out_quotient = ld_floor_divide(a, b);
-    *out_remainder = ld_mod(a, b);
+    long double quotient = ld_floor_divide(a, b);
+    long double remainder = ld_mod(a, b);
+    *out_quotient = quotient;
+    *out_remainder = remainder;
 }
 
 inline long double
@@ -1335,6 +1365,26 @@ inline long double
 ld_maximum(const long double *in1, const long double *in2)
 {
     return isnan(*in1) ? *in1 : (*in1 > *in2) ? *in1 : *in2;
+}
+
+inline void
+ld_minimummaximum(const long double *in1, const long double *in2,
+                  long double *out_minimum, long double *out_maximum)
+{
+    long double minimum = ld_minimum(in1, in2);
+    long double maximum = ld_maximum(in1, in2);
+    *out_minimum = minimum;
+    *out_maximum = maximum;
+}
+
+inline void
+ld_minimummaximum_reduce(const long double *acc_minimum, const long double *acc_maximum, const long double *in,
+                         long double *out_minimum, long double *out_maximum)
+{
+    long double minimum = ld_minimum(acc_minimum, in);
+    long double maximum = ld_maximum(acc_maximum, in);
+    *out_minimum = minimum;
+    *out_maximum = maximum;
 }
 
 inline long double

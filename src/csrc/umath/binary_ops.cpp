@@ -251,6 +251,50 @@ quad_generic_binop_2out_strided_loop_unaligned(PyArrayMethod_Context *context, c
     return 0;
 }
 
+// Strided reduce loop for binary ops with 2 outputs (unaligned)
+template <reduce_op_2out_quad_def sleef_op, reduce_op_2out_longdouble_def longdouble_op>
+int
+quad_generic_binop_2out_strided_reduce_loop_unaligned(PyArrayMethod_Context *context, char *const data[],
+                                                      npy_intp const dimensions[], npy_intp const strides[],
+                                                      NpyAuxData *auxdata)
+{
+    npy_intp N = dimensions[0];
+    char *acc1_ptr = data[0], *acc2_ptr = data[1];
+    char *in_ptr = data[2];
+    char *out1_ptr = data[3], *out2_ptr = data[4];
+    npy_intp acc1_stride = strides[0];
+    npy_intp acc2_stride = strides[1];
+    npy_intp in_stride = strides[2];
+    npy_intp out1_stride = strides[3];
+    npy_intp out2_stride = strides[4];
+
+    QuadPrecDTypeObject *descr = (QuadPrecDTypeObject *)context->descriptors[0];
+    QuadBackendType backend = descr->backend;
+    quad_value acc1, acc2, in, out1, out2;
+    while (N--) {
+        quad_value_load(&acc1, acc1_ptr, backend);
+        quad_value_load(&acc2, acc2_ptr, backend);
+        quad_value_load(&in, in_ptr, backend);
+        if (backend == BACKEND_SLEEF) {
+            sleef_op(&acc1.sleef_value, &acc2.sleef_value, &in.sleef_value,
+                     &out1.sleef_value, &out2.sleef_value);
+        }
+        else {
+            longdouble_op(&acc1.longdouble_value, &acc2.longdouble_value, &in.longdouble_value,
+                          &out1.longdouble_value, &out2.longdouble_value);
+        }
+        quad_value_store(out1_ptr, &out1, backend);
+        quad_value_store(out2_ptr, &out2, backend);
+
+        acc1_ptr += acc1_stride;
+        acc2_ptr += acc2_stride;
+        in_ptr += in_stride;
+        out1_ptr += out1_stride;
+        out2_ptr += out2_stride;
+    }
+    return 0;
+}
+
 // Strided loop for binary ops with 2 outputs (aligned)
 template <binary_op_2out_quad_def sleef_op, binary_op_2out_longdouble_def longdouble_op>
 int
@@ -286,6 +330,68 @@ quad_generic_binop_2out_strided_loop_aligned(PyArrayMethod_Context *context, cha
         out1_ptr += out1_stride;
         out2_ptr += out2_stride;
     }
+    return 0;
+}
+
+// Strided reduce loop for binary ops with 2 outputs (aligned)
+template <reduce_op_2out_quad_def sleef_op, reduce_op_2out_longdouble_def longdouble_op>
+int
+quad_generic_binop_2out_strided_reduce_loop_aligned(PyArrayMethod_Context *context, char *const data[],
+                                                    npy_intp const dimensions[], npy_intp const strides[],
+                                                    NpyAuxData *auxdata)
+{
+    npy_intp N = dimensions[0];
+    char *acc1_ptr = data[0], *acc2_ptr = data[1];
+    char *in_ptr = data[2];
+    char *out1_ptr = data[3], *out2_ptr = data[4];
+    npy_intp acc1_stride = strides[0];
+    npy_intp acc2_stride = strides[1];
+    npy_intp in_stride = strides[2];
+    npy_intp out1_stride = strides[3];
+    npy_intp out2_stride = strides[4];
+
+    QuadPrecDTypeObject *descr = (QuadPrecDTypeObject *)context->descriptors[0];
+    QuadBackendType backend = descr->backend;
+
+    while (N--) {
+        if (backend == BACKEND_SLEEF) {
+            sleef_op((Sleef_quad *)acc1_ptr, (Sleef_quad *)acc2_ptr, (Sleef_quad *)in_ptr,
+                    (Sleef_quad *)out1_ptr, (Sleef_quad *)out2_ptr);
+        }
+        else {
+            long double out1, out2;
+            longdouble_op((long double *)acc1_ptr, (long double *)acc2_ptr, (long double *)in_ptr, &out1, &out2);
+            quad_longdouble_store_aligned(out1_ptr, out1);
+            quad_longdouble_store_aligned(out2_ptr, out2);
+        }
+
+        acc1_ptr += acc1_stride;
+        acc2_ptr += acc2_stride;
+        in_ptr += in_stride;
+        out1_ptr += out1_stride;
+        out2_ptr += out2_stride;
+    }
+    return 0;
+}
+
+// get_reduction_loop for binary ops with 2 outputs
+template <reduce_op_2out_quad_def sleef_op, reduce_op_2out_longdouble_def longdouble_op>
+static int
+quad_generic_binop_2out_get_reduction_loop(PyArrayMethod_Context *NPY_UNUSED(context),
+                                           int aligned, int NPY_UNUSED(move_references),
+                                           const npy_intp *NPY_UNUSED(strides),
+                                           PyArrayMethod_StridedLoop **out_loop,
+                                           NpyAuxData **out_transferdata,
+                                           NPY_ARRAYMETHOD_FLAGS *flags)
+{
+    if (aligned) {
+        *out_loop = &quad_generic_binop_2out_strided_reduce_loop_aligned<sleef_op, longdouble_op>;
+    }
+    else {
+        *out_loop = &quad_generic_binop_2out_strided_reduce_loop_unaligned<sleef_op, longdouble_op>;
+    }
+    *out_transferdata = NULL;
+    *flags = (NPY_ARRAYMETHOD_FLAGS)0;
     return 0;
 }
 
@@ -474,7 +580,8 @@ create_quad_ldexp_ufunc(PyObject *numpy, const char *ufunc_name)
 // Create binary ufunc with 2 outputs
 template <binary_op_2out_quad_def sleef_op, binary_op_2out_longdouble_def longdouble_op>
 int
-create_quad_binary_2out_ufunc(PyObject *numpy, const char *ufunc_name)
+create_quad_binary_2out_ufunc(PyObject *numpy, const char *ufunc_name,
+                              PyArrayMethod_GetLoop *get_reduction_loop = NULL)
 {
     PyObject *ufunc = PyObject_GetAttrString(numpy, ufunc_name);
     if (ufunc == NULL) {
@@ -490,7 +597,13 @@ create_quad_binary_2out_ufunc(PyObject *numpy, const char *ufunc_name)
              (void *)&quad_generic_binop_2out_strided_loop_aligned<sleef_op, longdouble_op>},
             {NPY_METH_unaligned_strided_loop,
              (void *)&quad_generic_binop_2out_strided_loop_unaligned<sleef_op, longdouble_op>},
+            {0, NULL},  // filled with NPY_METH_get_reduction_loop if given
             {0, NULL}};
+#ifdef NPY_METH_get_reduction_loop
+    if (get_reduction_loop != NULL) {
+        slots[3] = {NPY_METH_get_reduction_loop, (void *)get_reduction_loop};
+    }
+#endif
 
     PyArrayMethod_Spec Spec = {
             .name = "quad_binop_2out",
@@ -628,6 +741,23 @@ init_quad_binary_ops(PyObject *numpy)
     if (create_quad_binary_2out_ufunc<quad_divmod, ld_divmod>(numpy, "divmod") < 0) {
         return -1;
     }
+#ifdef NPY_METH_get_reduction_loop
+    // minimummaximum needs NumPy 2.6
+    if (PyArray_RUNTIME_VERSION >= NPY_2_6_API_VERSION) {
+        // The minimummaximum ufunc is not exposed at the top-level as np.minimummaximum
+        PyObject *umath = PyImport_ImportModule("numpy._core.umath");
+        if (umath == NULL) {
+            return -1;
+        }
+        int res = create_quad_binary_2out_ufunc<quad_minimummaximum, ld_minimummaximum>(
+                umath, "minimummaximum",
+                &quad_generic_binop_2out_get_reduction_loop<quad_minimummaximum_reduce, ld_minimummaximum_reduce>);
+        Py_DECREF(umath);
+        if (res < 0) {
+            return -1;
+        }
+    }
+#endif
     if (create_quad_ldexp_ufunc<quad_ldexp, ld_ldexp>(numpy, "ldexp") < 0) {
         return -1;
     }
