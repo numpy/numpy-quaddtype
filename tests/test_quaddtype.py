@@ -1442,7 +1442,7 @@ def test_array_comparisons(op, a, b):
 @pytest.mark.parametrize("op", ["minimum", "maximum", "fmin", "fmax"])
 @pytest.mark.parametrize("a", ["3.0", "12.5", "100.0", "0.0", "-0.0", "inf", "-inf", "nan", "-nan"])
 @pytest.mark.parametrize("b", ["3.0", "12.5", "100.0", "0.0", "-0.0", "inf", "-inf", "nan", "-nan"])
-def test_array_minmax(op, a, b):
+def test_array_min_max(op, a, b):
     op_func = getattr(np, op)
     quad_a = np.array([QuadPrecision(a)])
     quad_b = np.array([QuadPrecision(b)])
@@ -1694,7 +1694,7 @@ def test_bool_cast_array():
 @pytest.mark.parametrize("op", ["amin", "amax", "nanmin", "nanmax"])
 @pytest.mark.parametrize("a", ["3.0", "12.5", "100.0", "0.0", "-0.0", "inf", "-inf", "nan", "-nan"])
 @pytest.mark.parametrize("b", ["3.0", "12.5", "100.0", "0.0", "-0.0", "inf", "-inf", "nan", "-nan"])
-def test_array_aminmax(op, a, b):
+def test_array_amin_amax(op, a, b):
     op_func = getattr(np, op)
     quad_ab = np.array([QuadPrecision(a), QuadPrecision(b)])
     float_ab = np.array([float(a), float(b)])
@@ -1715,6 +1715,68 @@ def test_array_aminmax(op, a, b):
     if float_res == 0.0:
         assert np.signbit(float_res) == np.signbit(
             quad_res), f"Zero sign mismatch for {op}({a}, {b})"
+
+
+@pytest.mark.parametrize("a", ["3.0", "12.5", "100.0", "0.0", "-0.0", "inf", "-inf", "nan", "-nan"])
+@pytest.mark.parametrize("b", ["3.0", "12.5", "100.0", "0.0", "-0.0", "inf", "-inf", "nan", "-nan"])
+def test_array_minimummaximum(a, b):
+    if not hasattr(np._core.umath, "minimummaximum"):
+        pytest.skip("minimummaximum needs NumPy 2.6")
+    op_func = np._core.umath.minimummaximum
+    quad_a = np.array([QuadPrecision(a)])
+    quad_b = np.array([QuadPrecision(b)])
+    float_a = np.array([float(a)])
+    float_b = np.array([float(b)])
+
+    quad_res = op_func(quad_a, quad_b)
+    float_res = op_func(float_a, float_b)
+
+    # native implementation may not be sensitive to zero signs
+    #  but we want to enforce it for the quad dtype
+    # e.g. min(+0.0, -0.0) = -0.0
+    if float_a == 0.0 and float_b == 0.0:
+        assert float_res[0] == 0.0 and float_res[1] == 0.0
+        float_res = (
+            np.copysign(0.0, np.minimum(np.copysign(1.0, float_a), np.copysign(1.0, float_b))),
+            np.copysign(0.0, np.maximum(np.copysign(1.0, float_a), np.copysign(1.0, float_b))),
+        )
+
+    for out, quad_out, float_out in zip(["minimum", "maximum"], quad_res, float_res):
+        np.testing.assert_array_equal(quad_out.astype(float), float_out)
+
+        # Check sign for zero results
+        if float_out == 0.0:
+            assert np.signbit(float_out) == np.signbit(
+                quad_out), f"Zero sign mismatch for {out} of minimummaximum({a}, {b})"
+
+
+@pytest.mark.parametrize("a", ["3.0", "12.5", "100.0", "0.0", "-0.0", "inf", "-inf", "nan", "-nan"])
+@pytest.mark.parametrize("b", ["3.0", "12.5", "100.0", "0.0", "-0.0", "inf", "-inf", "nan", "-nan"])
+def test_array_minimummaximum_reduce(a, b):
+    if not hasattr(np._core.umath, "minimummaximum"):
+        pytest.skip("minimummaximum needs NumPy 2.6")
+    op_func = np._core.umath.minimummaximum.reduce
+    quad_ab = np.array([QuadPrecision(a), QuadPrecision(b)])
+    float_ab = np.array([float(a), float(b)])
+
+    quad_res = op_func(quad_ab)
+    float_res = op_func(float_ab)
+
+    # native implementation may not be sensitive to zero signs
+    #  but we want to enforce it for the quad dtype
+    # e.g. min(+0.0, -0.0) = -0.0
+    if float(a) == 0.0 and float(b) == 0.0:
+        assert float_res[0] == 0.0 and float_res[1] == 0.0
+        signs = np.array([np.copysign(1.0, float(a)), np.copysign(1.0, float(b))])
+        float_res = (np.copysign(0.0, np.amin(signs)), np.copysign(0.0, np.amax(signs)))
+
+    for out, quad_out, float_out in zip(["minimum", "maximum"], quad_res, float_res):
+        np.testing.assert_array_equal(np.array(quad_out).astype(float), float_out)
+
+        # Check sign for zero results
+        if float_out == 0.0:
+            assert np.signbit(float_out) == np.signbit(
+                quad_out), f"Zero sign mismatch for {out} of minimummaximum.reduce([{a}, {b}])"
 
 
 @pytest.mark.parametrize("op", ["negative", "positive", "absolute", "sign", "signbit", "isfinite", "isinf", "isnan", "sqrt", "square", "reciprocal"])
