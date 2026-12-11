@@ -70,7 +70,9 @@ jobs:
         with:
           python-version: ">=3.12"
 
+      # Homebrew builds cmake, git and their dependencies from source on Intel.
       - name: Install dependencies
+        if: runner.arch == 'ARM64'
         run: |
           packages="cmake git"
           echo "Remove preinstalled dependencies"
