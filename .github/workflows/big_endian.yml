@@ -30,18 +30,21 @@ jobs:
               "s390x-linux-gnu",
               "s390x/ubuntu:24.04",
               "s390x",
+              "",
             ]
           - [
-              "s390x - baseline(Z13)",
+              "s390x - baseline(Z15)",
               "s390x-linux-gnu",
               "s390x/ubuntu:24.04",
               "s390x",
+              "-march=z15",
             ]
     env:
       ARCH_NAME: ${{ matrix.BUILD_PROP[0] }}
       TOOLCHAIN_NAME: ${{ matrix.BUILD_PROP[1] }}
       DOCKER_CONTAINER: ${{ matrix.BUILD_PROP[2] }}
       ARCH: ${{ matrix.BUILD_PROP[3] }}
+      EXTRA_CFLAGS: ${{ matrix.BUILD_PROP[4] }}
       TERM: xterm-256color
 
     name: "${{ matrix.BUILD_PROP[0] }}"
@@ -142,6 +145,7 @@ jobs:
               
               # Set OpenMP linking for cross-compilation
               export LDFLAGS=\"-fopenmp\" &&
+              export CFLAGS=\"${EXTRA_CFLAGS}\" CXXFLAGS=\"${EXTRA_CFLAGS}\" &&
               
               # Install quaddtype without dependencies (NumPy and test dependencies already installed)
               uv pip install --no-deps . -v --no-build-isolation &&
