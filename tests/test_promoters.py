@@ -14,6 +14,8 @@ SAME_DTYPE_UFUNCS = [
     np.arctanh, np.floor, np.ceil, np.trunc, np.rint, np.fabs, np.spacing,
     np.conjugate, np.degrees, np.radians, np.deg2rad, np.rad2deg, np.modf,
 ]
+if hasattr(np._core.umath, "minimummaximum"):
+    SAME_DTYPE_UFUNCS.append(np._core.umath.minimummaximum)
 
 
 @pytest.fixture(params=["sleef", "longdouble"])

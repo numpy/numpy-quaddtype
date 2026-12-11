@@ -1,0 +1,69 @@
+name: NumPy main
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test_numpy_main:
+    name: Test against NumPy main on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: ">=3.12"
+
+      - name: Install system dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y cmake gcc g++ make git pkg-config
+
+      - name: Install system dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: brew install libomp
+
+      - name: Setup MSVC
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Install CMake
+        if: runner.os == 'Windows'
+        uses: lukka/get-cmake@latest
+
+      - name: Install Python dependencies
+        run: |
+          pip install -U pip
+          pip install git+https://github.com/numpy/numpy.git@main
+          pip install meson meson-python ninja pytest
+
+      - name: Build numpy-quaddtype
+        env:
+          LDFLAGS: ${{ runner.os == 'Linux' && '-fopenmp' || '' }}
+        run: |
+          pip install .[test] --no-build-isolation -v
+
+      - name: Run tests
+        run: |
+          python -c "import numpy; print('NumPy version:', numpy.__version__)"
+          pytest -s tests
