@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   big_endian_tests:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     continue-on-error: true
     strategy:
       fail-fast: false
@@ -28,13 +28,13 @@ jobs:
           - [
               "s390x (IBM Z Big Endian)",
               "s390x-linux-gnu",
-              "s390x/ubuntu:24.04",
+              "s390x/ubuntu:26.04",
               "s390x",
             ]
           - [
               "s390x - baseline(Z13)",
               "s390x-linux-gnu",
-              "s390x/ubuntu:24.04",
+              "s390x/ubuntu:26.04",
               "s390x",
             ]
     env:
@@ -104,7 +104,7 @@ jobs:
             # Configure git for workspace access
             git config --global --add safe.directory /workspace &&
             
-            # Install Python build dependencies (using --break-system-packages for Ubuntu 24.04)
+            # Install Python build dependencies (using --break-system-packages for Ubuntu 26.04)
             python -m pip install --break-system-packages meson>=1.3.2 meson-python wheel ninja cython &&
             echo \"Building NumPy from source (main branch)...\" &&
             python -m pip install --break-system-packages git+https://github.com/numpy/numpy.git@main &&
