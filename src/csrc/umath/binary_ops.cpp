@@ -97,6 +97,27 @@ quad_generic_binop_strided_loop_unaligned(PyArrayMethod_Context *context, char *
     QuadPrecDTypeObject *descr = (QuadPrecDTypeObject *)context->descriptors[0];
     QuadBackendType backend = descr->backend;
     quad_value in1, in2, out;
+
+    if (in1_ptr == out_ptr && in1_stride == 0 && out_stride == 0) {
+        quad_value_load(&out, out_ptr, backend);
+        if (backend == BACKEND_SLEEF) {
+            while (N--) {
+                quad_value_load(&in2, in2_ptr, backend);
+                out.sleef_value = sleef_op(&out.sleef_value, &in2.sleef_value);
+                in2_ptr += in2_stride;
+            }
+        }
+        else {
+            while (N--) {
+                quad_value_load(&in2, in2_ptr, backend);
+                out.longdouble_value = longdouble_op(&out.longdouble_value, &in2.longdouble_value);
+                in2_ptr += in2_stride;
+            }
+        }
+        quad_value_store(out_ptr, &out, backend);
+        return 0;
+    }
+
     while (N--) {
         quad_value_load(&in1, in1_ptr, backend);
         quad_value_load(&in2, in2_ptr, backend);
@@ -130,6 +151,26 @@ quad_generic_binop_strided_loop_aligned(PyArrayMethod_Context *context, char *co
 
     QuadPrecDTypeObject *descr = (QuadPrecDTypeObject *)context->descriptors[0];
     QuadBackendType backend = descr->backend;
+
+    if (in1_ptr == out_ptr && in1_stride == 0 && out_stride == 0) {
+        if (backend == BACKEND_SLEEF) {
+            Sleef_quad acc = *(Sleef_quad *)in1_ptr;
+            while (N--) {
+                acc = sleef_op(&acc, (Sleef_quad *)in2_ptr);
+                in2_ptr += in2_stride;
+            }
+            *(Sleef_quad *)out_ptr = acc;
+        }
+        else {
+            long double acc = *(long double *)in1_ptr;
+            while (N--) {
+                acc = longdouble_op(&acc, (long double *)in2_ptr);
+                in2_ptr += in2_stride;
+            }
+            quad_longdouble_store_aligned(out_ptr, acc);
+        }
+        return 0;
+    }
 
     while (N--) {
         if (backend == BACKEND_SLEEF) {
