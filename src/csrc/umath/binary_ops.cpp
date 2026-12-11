@@ -271,6 +271,32 @@ quad_generic_binop_2out_strided_reduce_loop_unaligned(PyArrayMethod_Context *con
     QuadPrecDTypeObject *descr = (QuadPrecDTypeObject *)context->descriptors[0];
     QuadBackendType backend = descr->backend;
     quad_value acc1, acc2, in, out1, out2;
+
+    if (acc1_ptr == out1_ptr && acc2_ptr == out2_ptr && acc1_stride == 0
+            && acc2_stride == 0 && out1_stride == 0 && out2_stride == 0) {
+        quad_value_load(&acc1, acc1_ptr, backend);
+        quad_value_load(&acc2, acc2_ptr, backend);
+        if (backend == BACKEND_SLEEF) {
+            while (N--) {
+                quad_value_load(&in, in_ptr, backend);
+                sleef_op(&acc1.sleef_value, &acc2.sleef_value, &in.sleef_value,
+                         &acc1.sleef_value, &acc2.sleef_value);
+                in_ptr += in_stride;
+            }
+        }
+        else {
+            while (N--) {
+                quad_value_load(&in, in_ptr, backend);
+                longdouble_op(&acc1.longdouble_value, &acc2.longdouble_value, &in.longdouble_value,
+                              &acc1.longdouble_value, &acc2.longdouble_value);
+                in_ptr += in_stride;
+            }
+        }
+        quad_value_store(out1_ptr, &acc1, backend);
+        quad_value_store(out2_ptr, &acc2, backend);
+        return 0;
+    }
+
     while (N--) {
         quad_value_load(&acc1, acc1_ptr, backend);
         quad_value_load(&acc2, acc2_ptr, backend);
@@ -352,6 +378,31 @@ quad_generic_binop_2out_strided_reduce_loop_aligned(PyArrayMethod_Context *conte
 
     QuadPrecDTypeObject *descr = (QuadPrecDTypeObject *)context->descriptors[0];
     QuadBackendType backend = descr->backend;
+
+    if (acc1_ptr == out1_ptr && acc2_ptr == out2_ptr && acc1_stride == 0
+            && acc2_stride == 0 && out1_stride == 0 && out2_stride == 0) {
+        if (backend == BACKEND_SLEEF) {
+            Sleef_quad acc1 = *(Sleef_quad *)acc1_ptr;
+            Sleef_quad acc2 = *(Sleef_quad *)acc2_ptr;
+            while (N--) {
+                sleef_op(&acc1, &acc2, (Sleef_quad *)in_ptr, &acc1, &acc2);
+                in_ptr += in_stride;
+            }
+            *(Sleef_quad *)out1_ptr = acc1;
+            *(Sleef_quad *)out2_ptr = acc2;
+        }
+        else {
+            long double acc1 = *(long double *)acc1_ptr;
+            long double acc2 = *(long double *)acc2_ptr;
+            while (N--) {
+                longdouble_op(&acc1, &acc2, (long double *)in_ptr, &acc1, &acc2);
+                in_ptr += in_stride;
+            }
+            quad_longdouble_store_aligned(out1_ptr, acc1);
+            quad_longdouble_store_aligned(out2_ptr, acc2);
+        }
+        return 0;
+    }
 
     while (N--) {
         if (backend == BACKEND_SLEEF) {
