@@ -131,6 +131,26 @@ quad_generic_binop_strided_loop_aligned(PyArrayMethod_Context *context, char *co
     QuadPrecDTypeObject *descr = (QuadPrecDTypeObject *)context->descriptors[0];
     QuadBackendType backend = descr->backend;
 
+    if (in1_ptr == out_ptr && in1_stride == 0 && out_stride == 0) {
+        if (backend == BACKEND_SLEEF) {
+            Sleef_quad acc = *(Sleef_quad *)in1_ptr;
+            while (N--) {
+                acc = sleef_op(&acc, (Sleef_quad *)in2_ptr);
+                in2_ptr += in2_stride;
+            }
+            *(Sleef_quad *)out_ptr = acc;
+        }
+        else {
+            long double acc = *(long double *)in1_ptr;
+            while (N--) {
+                acc = longdouble_op(&acc, (long double *)in2_ptr);
+                in2_ptr += in2_stride;
+            }
+            quad_longdouble_store_aligned(out_ptr, acc);
+        }
+        return 0;
+    }
+
     while (N--) {
         if (backend == BACKEND_SLEEF) {
             *(Sleef_quad *)out_ptr = sleef_op((Sleef_quad *)in1_ptr, (Sleef_quad *)in2_ptr);
