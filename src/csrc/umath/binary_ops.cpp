@@ -360,7 +360,8 @@ quad_generic_binop_2out_strided_loop_aligned(PyArrayMethod_Context *context, cha
 }
 
 // Strided reduce loop for binary ops with 2 outputs (aligned)
-template <reduce_op_2out_quad_def sleef_op, reduce_op_2out_longdouble_def longdouble_op>
+template <reduce_op_2out_quad_def sleef_op, reduce_op_2out_longdouble_def longdouble_op,
+          reduce_pair_op_2out_quad_def sleef_pair_op>
 int
 quad_generic_binop_2out_strided_reduce_loop_aligned(PyArrayMethod_Context *context, char *const data[],
                                                     npy_intp const dimensions[], npy_intp const strides[],
@@ -384,9 +385,13 @@ quad_generic_binop_2out_strided_reduce_loop_aligned(PyArrayMethod_Context *conte
         if (backend == BACKEND_SLEEF) {
             Sleef_quad acc1 = *(Sleef_quad *)acc1_ptr;
             Sleef_quad acc2 = *(Sleef_quad *)acc2_ptr;
-            while (N--) {
+            for (; N >= 2; N -= 2) {
+                sleef_pair_op(&acc1, &acc2, (Sleef_quad *)in_ptr, (Sleef_quad *)(in_ptr + in_stride),
+                              &acc1, &acc2);
+                in_ptr += 2 * in_stride;
+            }
+            if (N) {
                 sleef_op(&acc1, &acc2, (Sleef_quad *)in_ptr, &acc1, &acc2);
-                in_ptr += in_stride;
             }
             *(Sleef_quad *)out1_ptr = acc1;
             *(Sleef_quad *)out2_ptr = acc2;
@@ -426,7 +431,8 @@ quad_generic_binop_2out_strided_reduce_loop_aligned(PyArrayMethod_Context *conte
 }
 
 // get_reduction_loop for binary ops with 2 outputs
-template <reduce_op_2out_quad_def sleef_op, reduce_op_2out_longdouble_def longdouble_op>
+template <reduce_op_2out_quad_def sleef_op, reduce_op_2out_longdouble_def longdouble_op,
+          reduce_pair_op_2out_quad_def sleef_pair_op>
 static int
 quad_generic_binop_2out_get_reduction_loop(PyArrayMethod_Context *NPY_UNUSED(context),
                                            int aligned, int NPY_UNUSED(move_references),
@@ -436,7 +442,7 @@ quad_generic_binop_2out_get_reduction_loop(PyArrayMethod_Context *NPY_UNUSED(con
                                            NPY_ARRAYMETHOD_FLAGS *flags)
 {
     if (aligned) {
-        *out_loop = &quad_generic_binop_2out_strided_reduce_loop_aligned<sleef_op, longdouble_op>;
+        *out_loop = &quad_generic_binop_2out_strided_reduce_loop_aligned<sleef_op, longdouble_op, sleef_pair_op>;
     }
     else {
         *out_loop = &quad_generic_binop_2out_strided_reduce_loop_unaligned<sleef_op, longdouble_op>;
@@ -802,7 +808,8 @@ init_quad_binary_ops(PyObject *numpy)
         }
         int res = create_quad_binary_2out_ufunc<quad_minimummaximum, ld_minimummaximum>(
                 umath, "minimummaximum",
-                &quad_generic_binop_2out_get_reduction_loop<quad_minimummaximum_reduce, ld_minimummaximum_reduce>);
+                &quad_generic_binop_2out_get_reduction_loop<quad_minimummaximum_reduce, ld_minimummaximum_reduce,
+                                                            quad_minimummaximum_reduce_pair>);
         Py_DECREF(umath);
         if (res < 0) {
             return -1;

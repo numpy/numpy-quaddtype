@@ -548,6 +548,8 @@ typedef void (*binary_op_2out_quad_def)(const Sleef_quad *, const Sleef_quad *, 
 // Binary Quad reduce operations with 2 outputs
 typedef void (*reduce_op_2out_quad_def)(const Sleef_quad *, const Sleef_quad *, const Sleef_quad *,
                                         Sleef_quad *, Sleef_quad *);
+typedef void (*reduce_pair_op_2out_quad_def)(const Sleef_quad *, const Sleef_quad *, const Sleef_quad *,
+                                             const Sleef_quad *, Sleef_quad *, Sleef_quad *);
 
 inline Sleef_quad
 quad_add(const Sleef_quad *in1, const Sleef_quad *in2)
@@ -769,6 +771,30 @@ quad_minimummaximum_reduce(const Sleef_quad *acc_minimum, const Sleef_quad *acc_
 {
     *out_minimum = quad_minimum(acc_minimum, in);
     *out_maximum = quad_maximum(acc_maximum, in);
+}
+
+// Reduces two elements at once: one comparison orders them, so only the
+// smaller one is compared with the minimum and the larger with the maximum
+inline void
+quad_minimummaximum_reduce_pair(const Sleef_quad *acc_minimum, const Sleef_quad *acc_maximum,
+                                const Sleef_quad *in1, const Sleef_quad *in2,
+                                Sleef_quad *out_minimum, Sleef_quad *out_maximum)
+{
+    Sleef_quad lo, hi;
+    int cmp = Sleef_icmpq1(*in1, *in2);
+    if (cmp != 0) {
+        lo = cmp < 0 ? *in1 : *in2;
+        hi = cmp < 0 ? *in2 : *in1;
+    }
+    else {
+        // equal or NaN
+        lo = quad_minimum(in1, in2);
+        hi = quad_maximum(in1, in2);
+    }
+    Sleef_quad minimum = quad_minimum(acc_minimum, &lo);
+    Sleef_quad maximum = quad_maximum(acc_maximum, &hi);
+    *out_minimum = minimum;
+    *out_maximum = maximum;
 }
 
 inline Sleef_quad
