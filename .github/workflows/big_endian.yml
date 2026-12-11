@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   big_endian_tests:
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     continue-on-error: true
     strategy:
       fail-fast: false
@@ -28,13 +28,13 @@ jobs:
           - [
               "s390x (IBM Z Big Endian)",
               "s390x-linux-gnu",
-              "s390x/ubuntu:26.04",
+              "s390x/ubuntu:24.04",
               "s390x",
             ]
           - [
               "s390x - baseline(Z13)",
               "s390x-linux-gnu",
-              "s390x/ubuntu:26.04",
+              "s390x/ubuntu:24.04",
               "s390x",
             ]
     env:
@@ -76,7 +76,12 @@ jobs:
             -v /:/host -v $(pwd):/workspace ${DOCKER_CONTAINER} /bin/bash -c "
             # Update package manager and install essential tools
             apt update &&
-            apt install -y cmake git python3 python-is-python3 python3-dev python3-pip build-essential &&
+            apt install -y cmake git curl ca-certificates build-essential &&
+
+            curl -LsSf https://astral.sh/uv/0.13.5/install.sh -o /tmp/uv-install.sh &&
+            echo '1c6e7f025499664633ac2dce43a210800510e9ef0625c52e034a8afdf8bf177a  /tmp/uv-install.sh' | sha256sum -c - &&
+            sh /tmp/uv-install.sh &&
+            export PATH=/root/.local/bin:\$PATH &&
             
             # Create necessary symlinks for cross-compilation
             mkdir -p /lib64 && ln -sf /host/lib64/ld-* /lib64/ || true &&
@@ -104,12 +109,15 @@ jobs:
             # Configure git for workspace access
             git config --global --add safe.directory /workspace &&
             
-            # Install Python build dependencies (using --break-system-packages for Ubuntu 26.04)
-            python -m pip install --break-system-packages meson>=1.3.2 meson-python wheel ninja cython &&
+            uv venv --python 3.13 .venv &&
+            source .venv/bin/activate &&
+
+            # Install Python build dependencies
+            uv pip install 'meson>=1.3.2' meson-python wheel cython &&
             echo \"Building NumPy from source (main branch)...\" &&
-            python -m pip install --break-system-packages git+https://github.com/numpy/numpy.git@main &&
+            uv pip install git+https://github.com/numpy/numpy.git@main &&
             python -c \"import numpy; print('NumPy version:', numpy.__version__)\" &&
-            python -m pip install --break-system-packages pytest pytest-run-parallel pytest-timeout &&
+            uv pip install pytest pytest-run-parallel pytest-timeout mpmath pandas &&
             
             # Install system dependencies for quaddtype (SLEEF dependencies)
             apt install -y libssl-dev libfftw3-dev pkg-config
@@ -127,17 +135,16 @@ jobs:
           docker run --rm --platform=linux/${ARCH} -e "TERM=xterm-256color" \
             -v $(pwd):/workspace -v /:/host quaddtype_container \
             /bin/script -e -q -c "/bin/bash --noprofile --norc -eo pipefail -c '
+              export PATH=/root/.local/bin:\$PATH &&
+              source .venv/bin/activate &&
               cd /workspace &&
               echo \"Building quaddtype for ${ARCH_NAME}...\" &&
               
               # Set OpenMP linking for cross-compilation
               export LDFLAGS=\"-fopenmp\" &&
               
-              # Install quaddtype without dependencies (NumPy already installed from source)
-              python -m pip install --break-system-packages --no-deps . -v --no-build-isolation --force-reinstall &&
-              
-              # Install test dependencies separately
-              python -m pip install --break-system-packages .[test] &&
+              # Install quaddtype without dependencies (NumPy and test dependencies already installed)
+              uv pip install --no-deps . -v --no-build-isolation &&
               
               python -m pytest -vvv --color=yes --timeout=600 --tb=short tests/
             '"
