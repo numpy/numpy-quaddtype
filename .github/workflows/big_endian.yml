@@ -20,7 +20,7 @@ permissions:
 jobs:
   big_endian_tests:
     runs-on: ubuntu-24.04
-    continue-on-error: true
+    continue-on-error: false
     strategy:
       fail-fast: false
       matrix:
