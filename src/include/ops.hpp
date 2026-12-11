@@ -767,10 +767,8 @@ inline void
 quad_minimummaximum_reduce(const Sleef_quad *acc_minimum, const Sleef_quad *acc_maximum, const Sleef_quad *in,
                            Sleef_quad *out_minimum, Sleef_quad *out_maximum)
 {
-    Sleef_quad minimum = quad_minimum(acc_minimum, in);
-    Sleef_quad maximum = quad_maximum(acc_maximum, in);
-    *out_minimum = minimum;
-    *out_maximum = maximum;
+    *out_minimum = quad_minimum(acc_minimum, in);
+    *out_maximum = quad_maximum(acc_maximum, in);
 }
 
 inline Sleef_quad
@@ -1381,10 +1379,8 @@ inline void
 ld_minimummaximum_reduce(const long double *acc_minimum, const long double *acc_maximum, const long double *in,
                          long double *out_minimum, long double *out_maximum)
 {
-    long double minimum = ld_minimum(acc_minimum, in);
-    long double maximum = ld_maximum(acc_maximum, in);
-    *out_minimum = minimum;
-    *out_maximum = maximum;
+    *out_minimum = ld_minimum(acc_minimum, in);
+    *out_maximum = ld_maximum(acc_maximum, in);
 }
 
 inline long double
